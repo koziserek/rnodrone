@@ -1,0 +1,9 @@
+.pio/
+build/
+*.bin
+*.elf
+*.uf2
+.DS_Store
+.vscode/
+__pycache__/
+/upstream/
