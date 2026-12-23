@@ -17,10 +17,17 @@ then drive it from a HelloRadio V12 running EdgeTX.
 | `docs/01-research.md` | Which firmware and stack to build on (C++ vs Rust vs Go vs Python), with sources |
 | `docs/02-phase1-bandit-rnode.md` | Bandit Nano pin map, porting tasks, risks |
 | `docs/03-phase2-edgetx-v12.md` | V12 hardware facts, radio-to-module link, UI and keyboard options |
+| `docs/04-flash-layout-review.md` | Flash budget, what depends on the layout, options |
+| `docs/05-radio-bay-link.md` | Protocol between the radio and the module over the bay pin |
+| `docs/06-first-hardware-session.md` | Checklist for the first session with the module and the radio |
 
 ## Status
 
-Research and planning only. Nothing has been built or flashed yet.
+The Bandit Nano firmware compiles, including the radio-bay link. Its power, band and airtime
+rules, the link, the LXMF message format and the EdgeTX Lua tool (status, radio settings,
+messages) pass host-side tests, the tool against the module's real link code. Messaging is
+limited to short single-packet messages and has not been tried against another LXMF node.
+Nothing has been flashed or tested on hardware yet; `docs/06-first-hardware-session.md` is the checklist for that.
 
 ## Safety
 

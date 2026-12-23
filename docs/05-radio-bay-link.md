@@ -1,0 +1,169 @@
+# Radio-bay link
+
+How the HelloRadio V12 (stock EdgeTX) and the Bandit Nano exchange configuration and messages.
+Status: framing and message transport are implemented and tested on the host
+(`BayLink.h`, `tests/test_bay_link.cpp` in the firmware submodule). The serial driver on the
+module, the request handlers and the Lua tool are not written yet. Nothing is tested on hardware.
+
+## Why CRSF
+
+EdgeTX already speaks CRSF to an external module on the bay's S.Port pin, the only bay signal
+the Bandit's ESP32 uses (GPIO13). Lua scripts can send and receive arbitrary CRSF frames
+(`crossfireTelemetryPush` / `crossfireTelemetryPop`), which is how the ELRS configuration script
+works. Using it means no EdgeTX changes for configuration and messaging.
+
+Facts taken from the EdgeTX source:
+
+| Item | Value |
+|---|---|
+| Serial format | 8N1, half duplex on one wire, 400 kbaud by default (115200 to 5.25 M selectable) |
+| Radio to module | One frame per period (4 ms at 400 kbaud): RC channels, or one Lua frame instead |
+| Largest frame from Lua | 64 bytes including address, length, type and CRC |
+| Largest frame to Lua | 64 bytes (CRSF limit) |
+| Unknown frame types | Passed to Lua unchanged |
+| Module detection | Radio sends a device ping (`0x28`); a device-info reply (`0x29`) sets the module name |
+
+## Layers
+
+1. **CRSF frame:** `[address] [len] [type] [payload] [crc8]`, CRC-8/DVB-S2 over type and payload.
+2. **Bay-link fragment:** CRSF type `0x72` with the extended header, so EdgeTX hands it to Lua:
+
+   `[dest] [origin] [opcode] [txn] [frag] [data, up to 55 bytes]`
+
+   `frag` has bit 7 set on the last fragment and the fragment index in bits 0 to 6.
+3. **Message:** opcode, transaction id and up to 1024 bytes of data, in up to 19 fragments.
+
+The radio sends requests. The module answers with `opcode | 0x80`, the same transaction id and
+a status byte first. The module may also send notifications (`0x7F`) at any time, for example
+when a message arrives.
+
+## Operations
+
+Every response starts with a status byte (0 = OK); the layouts below are what follows it.
+Multi-byte numbers are big-endian. A hash is a 16-byte LXMF address.
+
+| Opcode | Name | Request | Response |
+|---|---|---|---|
+| `0x01` | HELLO | none | protocol version, firmware major, minor, capabilities, max message length (2) |
+| `0x10` | KISS | KISS byte stream | KISS byte stream (see below) |
+| `0x30` | GET_IDENT | none | this node's hash, display name |
+| `0x31` | SET_NAME | name, 1 to 24 bytes | none |
+| `0x32` | ANNOUNCE | none | none |
+| `0x40` | PEER_LIST | none | count, then per peer, most recently heard first: hash, name length, name |
+| `0x50` | MSG_SEND | destination hash, time (4, seconds since 1970, from the radio's clock), text (1 to 287 bytes) | none |
+| `0x51` | MSG_LIST | none | count, then per message, newest first: id, flags, sender hash, time (4), length (2) |
+| `0x52` | MSG_GET | id | flags, sender hash, time (4), text; marks the message read |
+| `0x53` | MSG_DELETE | id | none |
+| `0x7F` | NOTIFY | (module to radio) | type `0x01` new message, followed by the number of unread messages |
+
+Message flags: `0x01` signature verified, `0x02` sender unknown so the signature could not be
+checked, `0x04` read, `0x08` text cut short.
+
+Status codes used by messaging: 3 (busy) while the Reticulum stack is not up, 4 (too large),
+5 (not found) for an unknown message id or a recipient the module has not heard an announce
+from (it then asks the network for a path, so a later attempt may succeed), 6 (refused) when
+the radio is off.
+
+## KISS tunnel
+
+Radio settings and status are not redefined. A `KISS` request carries a KISS byte stream
+exactly as a host computer would send it to an RNode over USB (for example `C0 01 33 D3 E6 08 C0`
+to set 869.525 MHz), and the response carries the KISS frames the firmware produced in reply.
+The module feeds the request into its existing command parser, so frequency, bandwidth,
+spreading factor, coding rate, TX power, radio state, airtime limits and the statistics commands
+all work through handlers that already exist. The band, power and airtime rules apply as usual,
+because they sit below the command parser.
+
+Only an allowlist of commands passes the tunnel (`baylink_kiss_allowed` in `BayLink.h`): radio
+parameters, radio on/off, the airtime limits and read-only status and identification. Commands
+that write the EEPROM, reset the module, update firmware, change Bluetooth or WiFi settings or
+inject raw packets are dropped, so a script on the radio cannot unprovision or brick the module.
+
+Not carried in this version: packets received over the air. They are consumed by the Reticulum
+stack on the module, not forwarded to the radio.
+
+## Behaviour on the wire
+
+- The module only transmits in the gap after a frame from the radio, as ELRS does. One frame
+  per gap.
+- A lost or out-of-order fragment discards the message; the sender repeats the whole message.
+  A new fragment 0 always starts over.
+- The module answers the device ping with a device-info frame named `RNode`, so the radio does
+  not treat it as an ELRS module.
+- RC channel frames are received and ignored.
+
+## Implementation
+
+| Part | File | State |
+|---|---|---|
+| Framing, fragments, KISS helpers, allowlist | `firmware/microReticulum_Firmware/BayLink.h` | Host-tested |
+| Module-side service (ping reply, requests, repeats, pacing, notifications) | `BayLinkService.h` | Host-tested against a simulated radio |
+| ESP32 serial port and firmware hook | `BayLinkPort.h` | Compiles; not run on hardware |
+| Radio-side link library | `edgetx/SCRIPTS/TOOLS/rnode/baylink.lua` | Host-tested against the module-side service |
+| Tool pages (status, radio settings, messages) | `edgetx/SCRIPTS/TOOLS/rnode/app.lua`, `messages.lua`, `RNode.lua` | Host-tested with a fake screen; not run in EdgeTX |
+
+How the module side fits the firmware:
+
+- A task owns UART1 on GPIO13. It answers in the gap after a frame from the radio, at most one
+  frame every 50 ms, which keeps EdgeTX's 256-byte Lua queue from overflowing.
+- Requests are executed by the main loop, because it owns the radio state. A tunnelled request
+  is fed to the firmware's normal command parser, and what the firmware would have written to
+  the host port is captured as the reply.
+- The module answers EdgeTX's CRSF ping as a device named "RNode", so the radio sees a module.
+- The line settings (baud rate and polarity) are searched until valid frames arrive, starting
+  with 400 kbaud, normal polarity.
+- A request repeated with the same transaction id is answered from the stored reply and is not
+  executed twice, so a lost reply cannot send a message twice.
+
+## Messaging
+
+The module runs an LXMF delivery destination (`lxmf.delivery`) on its on-device Reticulum
+stack, using the node's stored identity, so its address survives restarts. The tool's Messages
+page lists the inbox, shows a message, lists the peers heard, and lets the user write a message
+with the rotary encoder.
+
+| Part | File | State |
+|---|---|---|
+| LXMF message format | `LxmfCodec.h` | Host-tested against vectors made with the reference encoder (LXMF 0.9.6) |
+| Inbox, peer list, request layouts | `LxmfStore.h` | Host-tested |
+| Glue to the Reticulum stack | `LxmfNode.h` | Compiles; never run, never exchanged a message with another LXMF node |
+| Messages page | `edgetx/SCRIPTS/TOOLS/rnode/messages.lua` | Host-tested against the simulated module |
+
+Limits of this version:
+
+- **Single-packet messages only**, in both directions: up to 287 bytes of text out. A message
+  another client sends over a link, as a resource (anything longer than about 300 bytes) or
+  through a propagation node does not arrive. Sideband and NomadNet choose the delivery
+  method themselves, so whether their default reaches this node has to be tested.
+- **No stamps.** A recipient that requires a stamp cost will reject messages from this node.
+- **No ratchets** in the on-device stack (listed as open in microReticulum).
+- **RAM only.** The inbox (8 messages), the peer list (16 peers) and the display name are lost
+  at power-off. When the inbox is full, the oldest read message is replaced first.
+- **Signatures.** A message from a sender whose announce the module has heard is checked and
+  dropped if the signature is wrong. A message from an unknown sender is kept and shown as
+  "sender not verified".
+- **Clock.** The module has no clock; outgoing messages carry the radio's clock, which EdgeTX
+  keeps in local time, so the timestamp is off by the UTC offset.
+- **Text.** The tool shows printable ASCII; other characters appear as `?`.
+- **Start-up settings.** Without saved settings the radio is off after every power-up until
+  the tool's Radio page turns it on. The Radio page can save the applied settings as the
+  module's start-up settings (RNode's "TNC mode") or clear them. With saved settings the
+  module switches its radio on by itself at power-up and routes for other nodes (transport),
+  so it can transmit as soon as it has power: the antenna must then always be attached. The
+  firmware gives no reply to these two commands, so the tool cannot confirm them.
+
+## Open points for the hardware session
+
+- **Signal polarity.** EdgeTX uses normal polarity; ELRS modules detect inverted lines
+  automatically. Which one the V12's bay pin presents must be measured. The module tries both.
+- **Host port and bay at the same time.** A tunnelled request waits while a command is arriving
+  on USB, but both share the parser's state; using a computer and the radio to configure the
+  module at the same moment is untested.
+- **Request during a LoRa transmission.** The main loop is busy while a packet is on air, so a
+  request can wait up to the packet's airtime; the tool repeats after 1.5 s.
+- **Turnaround timing** on the single wire at 400 kbaud with the ESP32's UART.
+- **Throughput.** One Lua frame per period is the upper bound; the real rate depends on how
+  often EdgeTX runs the Lua script (expect a few frames per second, so a full-length message
+  takes several seconds).
+- **Coexistence** with the model's normal external-module setting: the model must have the
+  external module set to CRSF for the link to run at all.

@@ -39,14 +39,26 @@ keyboard input.
 
 ## USB HID keyboard
 
-Possible in principle, with two unknowns that need the hardware:
+Checked against both firmwares on 2026-12-23.
 
-1. **Power and role.** The radio must act as USB host and the keyboard needs 5 V. Whether the
-   V12's USB-C port can source VBUS is not visible in the firmware; if not, a powered hub or
-   OTG Y-cable is required.
-2. **Software.** A host stack (ST USBH or TinyUSB host with the HID class) must be added to
-   EdgeTX for the H750 and switched in place of the device stack. The HAL host controller driver
-   is already vendored; nothing uses it.
+**Bandit Nano: not through its USB-C port.** The classic ESP32 has no USB controller; the port
+is a USB-to-serial bridge and can only be a device. A bit-banged low-speed USB host exists for
+this chip, but it needs two spare GPIOs wired to a USB socket, so a hardware modification. A
+Bluetooth LE keyboard needs no hardware change.
 
-Alternative with less risk: a Bluetooth LE keyboard paired to the Bandit's ESP32, which has
-BLE. Text entry then never touches EdgeTX.
+**HelloRadio V12: possible in firmware, with one hardware unknown.**
+
+- The USB data lines are on PA11/PA12, the STM32H750's full-speed OTG controller, which can act
+  as host. VBUS is sensed on PB12.
+- EdgeTX contains only the device stack. ST's host controller driver is in the tree but switched
+  off (`HAL_HCD_MODULE_ENABLED` is commented out), and there is no host class stack.
+- Work needed in an EdgeTX fork: enable the host controller driver, add a host stack with the
+  HID class (ST USB Host library or TinyUSB), add a "keyboard" choice next to the existing USB
+  modes, and feed key presses into the text-entry widget and to Lua.
+- **Power is the unknown.** A host must supply 5 V to the keyboard. The firmware shows a charger
+  and a switch that routes the data lines either to the H750 or to a separate charging
+  controller, but nothing that drives 5 V out of the port. Unless the hardware turns out to
+  support that, the keyboard needs external power: a powered hub or a Y-cable that injects 5 V.
+
+To test on the hardware: whether the port outputs 5 V in any state, and whether the data switch
+passes host-mode traffic.
