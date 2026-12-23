@@ -100,7 +100,7 @@ stack on the module, not forwarded to the radio.
 | Module-side service (ping reply, requests, repeats, pacing, notifications) | `BayLinkService.h` | Host-tested against a simulated radio |
 | ESP32 serial port and firmware hook | `BayLinkPort.h` | Compiles; not run on hardware |
 | Radio-side link library | `edgetx/SCRIPTS/TOOLS/rnode/baylink.lua` | Host-tested against the module-side service |
-| Tool pages (status, radio settings, messages) | `edgetx/SCRIPTS/TOOLS/rnode/app.lua`, `messages.lua`, `RNode.lua` | Host-tested with a fake screen; not run in EdgeTX |
+| Tool pages (status, radio settings, messages) | `edgetx/SCRIPTS/TOOLS/rnode/app.lua`, `messages.lua`, `RNode.lua` | Host-tested with a fake screen, and run inside EdgeTX's native V12 build (`edgetx/README.md`); not run on a radio |
 
 How the module side fits the firmware:
 
@@ -127,7 +127,7 @@ with the rotary encoder.
 | LXMF message format | `LxmfCodec.h` | Host-tested against vectors made with the reference encoder (LXMF 0.9.6) |
 | Inbox, peer list, request layouts | `LxmfStore.h` | Host-tested |
 | Glue to the Reticulum stack | `LxmfNode.h` | Compiles; never run, never exchanged a message with another LXMF node |
-| Messages page | `edgetx/SCRIPTS/TOOLS/rnode/messages.lua` | Host-tested against the simulated module |
+| Messages page | `edgetx/SCRIPTS/TOOLS/rnode/messages.lua` | Host-tested against the simulated module, and run inside EdgeTX's native V12 build |
 
 Limits of this version:
 

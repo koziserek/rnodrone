@@ -23,18 +23,33 @@ itself at power-up, so the antenna must always be attached.
 The Messages page sends and receives short LXMF messages (up to 287 bytes of text); see
 `docs/05-radio-bay-link.md` for its limits.
 
-Not run on a radio or in the EdgeTX simulator yet.
+Not run on a radio yet. It has run inside EdgeTX's native build for the V12 (see Tests).
+
+EdgeTX's Lua differs from desktop Lua in ways that matter when editing the tool: numbers are
+32-bit, and strings have no methods, so write `string.sub(text, 1, 2)`, never `text:sub(1, 2)`.
 
 ## Tests
+
+Host tests, under Lua 5.3 against `tests/baysim`, which wraps the module's real link service
+from `firmware/` with a stand-in RNode (`tests/fake_module.h`). They need a C++ compiler:
 
 ```
 nix shell nixpkgs#lua5_3 -c edgetx/tests/run_tests.sh
 ```
 
-The tests run the Lua code under Lua 5.3 (EdgeTX's version) against `tests/baysim`, which
-wraps the module's real link service from `firmware/`. They need a C++ compiler. Desktop Lua
-uses 64-bit numbers where EdgeTX uses 32-bit ones, so number-width problems would not show up
-here.
+Set `LUA` to run them with another interpreter. They also pass under a Lua built with
+`-DLUA_32BITS`, which is how EdgeTX configures its numbers. The runner refuses string method
+calls in the tool's files.
+
+Inside EdgeTX: `tests/etx/run_in_edgetx.sh <EdgeTX source> <EdgeTX build dir>` adds one test
+to EdgeTX's own native test binary (`gtests-radio`, V12 target) and runs it. The tool is
+loaded from this directory as the SD card and driven through key events with EdgeTX's real
+Lua interpreter and API, CRSF telemetry buffers and screen drawing, against the module's link
+service. It covers the no-module message, the status page, applying radio settings, reading a
+message and sending one. Checked against EdgeTX `68d4858` (2026-12-20).
+
+What that run does not cover: the Tools menu and the window a tool really runs in, key
+delivery from the hardware, EdgeTX's CRSF serial driver, and how the pages look.
 
 ## Later
 

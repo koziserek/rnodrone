@@ -18,7 +18,9 @@ local FLAG_VERIFIED, FLAG_UNKNOWN, FLAG_READ, FLAG_TRUNCATED = 0x01, 0x02, 0x04,
 -- Character wheel for writing. The first three entries are actions.
 local SEND, DEL = "\1", "\2"
 local WHEEL = { SEND, DEL, " " }
-for ch in ("abcdefghijklmnopqrstuvwxyz0123456789.,?!-':/()@ABCDEFGHIJKLMNOPQRSTUVWXYZ"):gmatch(".") do
+-- EdgeTX's Lua has no string methods: write string.sub(text, 1, 2), never the
+-- method form with a colon. tests/run_tests.sh refuses the method form.
+for ch in string.gmatch("abcdefghijklmnopqrstuvwxyz0123456789.,?!-':/()@ABCDEFGHIJKLMNOPQRSTUVWXYZ", ".") do
   WHEEL[#WHEEL + 1] = ch
 end
 local WHEEL_START = 4         -- "a"
@@ -50,14 +52,14 @@ end
 -- Break text into lines of at most `width` characters, at spaces if possible
 function Msg.wrap(text, width)
   local lines = {}
-  for para in (text .. "\n"):gmatch("(.-)\n") do
+  for para in string.gmatch(text .. "\n", "(.-)\n") do
     while #para > width do
       local cut = width
       for i = width + 1, 2, -1 do
-        if para:sub(i, i) == " " then cut = i - 1; break end
+        if string.sub(para, i, i) == " " then cut = i - 1; break end
       end
-      lines[#lines + 1] = para:sub(1, cut)
-      para = para:sub(cut + 1):gsub("^ ", "")
+      lines[#lines + 1] = string.sub(para, 1, cut)
+      para = string.gsub(string.sub(para, cut + 1), "^ ", "")
     end
     lines[#lines + 1] = para
   end
@@ -83,7 +85,7 @@ function Msg.new(app)
 end
 
 function Msg:senderName(key)
-  return self.names[key] or (key:sub(1, 8) .. "...")
+  return self.names[key] or (string.sub(key, 1, 8) .. "...")
 end
 
 -- A notification from the module
@@ -254,7 +256,7 @@ function Msg:handle(event)
   elseif event == c.ENTER then
     local item = WHEEL[self.wheel]
     if item == SEND then self:send()
-    elseif item == DEL then self.text = self.text:sub(1, -2)
+    elseif item == DEL then self.text = string.sub(self.text, 1, -2)
     elseif #self.text < Msg.MAX_TEXT then self.text = self.text .. item
     else app.note = "Message is full" end
   elseif event == c.EXIT then

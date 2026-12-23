@@ -25,7 +25,8 @@ then drive it from a HelloRadio V12 running EdgeTX.
 
 The Bandit Nano firmware compiles, including the radio-bay link. Its power, band and airtime
 rules, the link, the LXMF message format and the EdgeTX Lua tool (status, radio settings,
-messages) pass host-side tests, the tool against the module's real link code. Messaging is
+messages) pass host-side tests, the tool against the module's real link code; the tool has
+also run inside EdgeTX's native build for the V12. Messaging is
 limited to short single-packet messages and has not been tried against another LXMF node.
 Nothing has been flashed or tested on hardware yet; `docs/06-first-hardware-session.md` is the checklist for that.
 
