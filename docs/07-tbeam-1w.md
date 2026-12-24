@@ -81,6 +81,8 @@ without a unit to test on, so it is not evidence beyond the sources above.
 
 ## On the bench
 
+The step-by-step checklist is `docs/08-tbeam-1w-first-session.md`.
+
 Use the lowest step (3 dBm) for everything on one desk: with both radios on dummy loads the
 signal is still far above what the receivers need. Flash over USB-C (native USB of the
 ESP32-S3); if it does not enter the bootloader, hold the BOOT button while plugging in.
