@@ -144,6 +144,8 @@ NomadNet on a computer with its own RNode:
       node's announce, arrives cut to 320 bytes. If it does not arrive, the sender probably
       compressed it (`docs/05-radio-bay-link.md`, Messaging).
 - [ ] The module's address is the same after a power cycle.
+- [ ] A received message, the recipient list and a changed display name are still there after
+      a power cycle made at least 40 seconds after the last change.
 
 ## 12. V12 USB (for the keyboard question)
 

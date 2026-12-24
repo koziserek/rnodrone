@@ -60,7 +60,7 @@ state mismatch if the firmware answers with a different value than it asked for.
 
 The radio-bay link (`docs/05-radio-bay-link.md`) is compiled in: the module answers the radio's
 CRSF ping, carries RNode settings commands and serves LXMF messaging (sends single packets, receives
-single packets and link deliveries, inbox in RAM). None of it has run on hardware, and the messaging has not been tried against
+single packets and link deliveries, inbox saved to flash). None of it has run on hardware, and the messaging has not been tried against
 another LXMF node.
 
 Not done: joystick input, TCXO register (left off, as in ELRS).

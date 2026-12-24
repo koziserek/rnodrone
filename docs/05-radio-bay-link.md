@@ -145,8 +145,13 @@ Limits of this version:
 - **No propagation nodes.** A message left at a propagation node is not fetched.
 - **No stamps.** A recipient that requires a stamp cost will reject messages from this node.
 - **No ratchets** in the on-device stack (listed as open in microReticulum).
-- **RAM only.** The inbox (8 messages), the peer list (16 peers) and the display name are lost
-  at power-off. When the inbox is full, the oldest read message is replaced first.
+- **Small inbox.** 8 messages and 16 peers. When the inbox is full, the oldest read message is
+  replaced first.
+- **Saving.** The inbox, the peer list and the display name are written to one file in the
+  Reticulum store (`lxmf_store`, at most 3.6 KB) 5 seconds after a change and at most every
+  30 seconds; changes made just before power-off can be lost. A damaged file gives an empty
+  inbox and the default name. The image format is host-tested; reading and writing the file
+  on the module is compile-checked only.
 - **Signatures.** A message from a sender whose announce the module has heard is checked and
   dropped if the signature is wrong. A message from an unknown sender is kept and shown as
   "sender not verified".
