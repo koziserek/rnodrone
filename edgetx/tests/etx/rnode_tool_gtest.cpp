@@ -78,7 +78,7 @@ TEST(RNodeTool, runsInEdgeTX)
 {
   simuFatfsSetPaths(RNODRONE_EDGETX_DIR, nullptr);
 
-  // The module, with two peers and one message waiting
+  // The module, with two peers, two propagation nodes and one message waiting
   BayLinkHost host = {&rnodeNode, fake_kiss_exec, fake_request};
   baylink_service_init(&rnodeSvc, &host, "RNode", 1, 86);
   fake_module_seed();
@@ -146,7 +146,8 @@ TEST(RNodeTool, runsInEdgeTX)
   // Messages page: the waiting message, then read it
   STEP("EVT_VIRTUAL_NEXT_PAGE");
   STEP("0", 80);
-  luaRun("need('[ New message ]') need('* Beat')");
+  luaRun("need('[ New message ]') need('[ Fetch from a node ]') need('* Beat')");
+  STEP("EVT_VIRTUAL_NEXT");
   STEP("EVT_VIRTUAL_NEXT");
   STEP("EVT_VIRTUAL_ENTER");
   STEP("0", 40);
@@ -154,6 +155,7 @@ TEST(RNodeTool, runsInEdgeTX)
   STEP("EVT_VIRTUAL_EXIT");
 
   // Write "a" to Anna and send it
+  STEP("EVT_VIRTUAL_PREV");
   STEP("EVT_VIRTUAL_PREV");
   STEP("EVT_VIRTUAL_ENTER");
   STEP("0", 2);
@@ -172,6 +174,47 @@ TEST(RNodeTool, runsInEdgeTX)
   EXPECT_EQ(rnodeNode.sends, 1);
   EXPECT_EQ(rnodeNode.last_text, "a");
   EXPECT_EQ(rnodeNode.last_time, 1766500000u);          // the radio's clock
+  // The module reports later that Anna confirmed it
+  STEP("0", 40);
+  luaRun("need('Delivered to Anna')");
+
+  // A long message: 288 characters, one more than fits a single packet
+  STEP("EVT_VIRTUAL_ENTER");
+  STEP("EVT_VIRTUAL_NEXT");
+  STEP("EVT_VIRTUAL_NEXT");
+  STEP("EVT_VIRTUAL_ENTER");
+  luaRun("need('To Anna')");
+  for (int i = 0; i < 288; i++) STEP("EVT_VIRTUAL_ENTER");
+  luaRun("need('288/1000  long')");
+  for (int i = 0; i < 3; i++) STEP("EVT_VIRTUAL_PREV");
+  STEP("EVT_VIRTUAL_ENTER");
+  STEP("0", 40);
+  luaRun("need('Sending to Anna...')");
+  EXPECT_EQ(rnodeNode.long_sends, 1);
+  EXPECT_EQ(rnodeNode.last_text, std::string(288, 'a'));
+  STEP("0", 120);
+  luaRun("need('Delivered to Anna')");
+
+  // Fetch from a propagation node: choose Hilltop, then fetch
+  STEP("EVT_VIRTUAL_NEXT");
+  STEP("EVT_VIRTUAL_ENTER");
+  STEP("0", 20);
+  luaRun("need('[ Fetch messages ]') need('Hilltop')");
+  STEP("EVT_VIRTUAL_NEXT");
+  STEP("EVT_VIRTUAL_NEXT");
+  STEP("EVT_VIRTUAL_ENTER");
+  STEP("0", 40);
+  luaRun("need('> Hilltop')");
+  STEP("EVT_VIRTUAL_PREV");
+  STEP("EVT_VIRTUAL_PREV");
+  STEP("EVT_VIRTUAL_ENTER");
+  STEP("0", 30);
+  luaRun("need('[ Fetch from Hilltop ]') need('Fetching from Hilltop...')");
+  STEP("0", 120);
+  luaRun("need('Fetched 2')");
+  EXPECT_EQ(rnodeNode.fetches, 1);
+  STEP("0", 40);
+  luaRun("need('* Anna')");
 
   // EXIT in the list leaves the tool
   STEP("EVT_VIRTUAL_EXIT");

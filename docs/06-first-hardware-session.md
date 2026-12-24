@@ -147,6 +147,15 @@ NomadNet on a computer with its own RNode:
       `messages.lua`): the tool shows "Sending to ...", then "Delivered to ..." and the text
       arrives complete at the other node. Note how long it takes.
 - [ ] The same with the other node switched off: "Not delivered to ..." within 3 minutes.
+- [ ] A short message from the tool: "Sent to ...", then "Delivered to ...". Note how long the
+      confirmation takes. With the other node switched off: "No confirmation from ...", and
+      note after how long.
+- [ ] Fetching from a propagation node (for example `lxmd` run as a propagation node on the
+      computer): its announce makes it appear under "Fetch from a node". Choose it. Have
+      another node send this node a message with the "propagated" method while the module's
+      radio is off, then turn the radio on and fetch: "Fetched 1", and the message is in the
+      inbox as "verified". A second fetch: "Nothing waiting at the node".
+- [ ] The chosen node is still chosen after a power cycle.
 - [ ] The module's address is the same after a power cycle.
 - [ ] A received message, the recipient list and a changed display name are still there after
       a power cycle made at least 40 seconds after the last change.

@@ -21,7 +21,8 @@ applied settings as the module's start-up settings; the module then turns its ra
 itself at power-up, so the antenna must always be attached.
 
 The Messages page sends and receives short LXMF messages (up to 1000 bytes of text; above 287 bytes the module
-delivers over a link and reports the outcome); see
+delivers over a link), shows whether the recipient confirmed each message, and fetches messages
+left at a propagation node chosen from those heard; see
 `docs/05-radio-bay-link.md` for its limits.
 
 Not run on a radio yet. It has run inside EdgeTX's native build for the V12 (see Tests).
@@ -47,7 +48,8 @@ to EdgeTX's own native test binary (`gtests-radio`, V12 target) and runs it. The
 loaded from this directory as the SD card and driven through key events with EdgeTX's real
 Lua interpreter and API, CRSF telemetry buffers and screen drawing, against the module's link
 service. It covers the no-module message, the status page, applying radio settings, reading a
-message and sending one. Checked against EdgeTX `68d4858` (2026-12-20).
+message, sending a short and a long one with their delivery notes, and choosing a propagation
+node and fetching from it. Checked against EdgeTX `68d4858` (2026-12-20).
 
 What that run does not cover: the Tools menu and the window a tool really runs in, key
 delivery from the hardware, EdgeTX's CRSF serial driver, and how the pages look.

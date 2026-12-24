@@ -11,9 +11,13 @@
 //   D <n>      lose the n-th next frame from the module (0 = the next one)
 //   M <n>      lose the next n frames from the module (a silent module)
 //   F <0|1>    outcome of long messages from now on: not delivered or delivered
+//   C <0|1>    short messages from now on: not confirmed or confirmed
+//   P <outcome> <n>   fetching from the propagation node from now on: its
+//              outcome (0 done, 1 failed, 2 refused) and the messages waiting there
 //   I <hex source hash> <hex text>   a message arrives over the air
 //   Q          print "Q requests repeats sends announces <hex of last sent
-//              text> <its time> <start-up settings saved> <long messages>" and exit
+//              text> <its time> <start-up settings saved> <long messages> <fetches>
+//              <first byte of the chosen propagation node, or 0>" and exit
 //
 // The module behind the service is the stand-in in fake_module.h.
 
@@ -59,7 +63,8 @@ int main(int argc, char **argv) {
       fprintf(out, "Q %u %u %d %d ", svc.requests, svc.repeats, node.sends + node.sinks, node.announces);
       if (node.last_text.empty()) { fprintf(out, "-"); }
       for (unsigned char ch : node.last_text) { fprintf(out, "%02X", ch); }
-      fprintf(out, " %u %d %d\n", node.last_time, node.saved, node.long_sends); fflush(out); break;
+      fprintf(out, " %u %d %d %d %d\n", node.last_time, node.saved, node.long_sends, node.fetches,
+              fake_pnodes.has_selected ? fake_pnodes.selected[0] : 0); fflush(out); break;
     }
     if (line[0] == 'I') {
       char hs[64] = "", ht[900] = "";
@@ -68,12 +73,17 @@ int main(int argc, char **argv) {
         src.resize(16, 0);
         uint8_t mid[8] = {0xEE, (uint8_t)(++injected), 0, 0, 0, 0, 0, 0};
         lxmf_store_add(&fake_store, src.data(), mid, 1766500100 + injected, LXMF_FLAG_UNKNOWN, text.data(), text.size());
-        uint8_t note[2] = {LXMF_NOTIFY_MESSAGE, (uint8_t)lxmf_store_unread(&fake_store)};
-        baylink_service_notify(&svc, note, 2);
+        fake_note(&node, 0, LXMF_NOTIFY_MESSAGE, (uint8_t)lxmf_store_unread(&fake_store));
       }
       fprintf(out, "OK\n"); fflush(out); continue;
     }
     if (line[0] == 'F') { node.long_result = atoi(line + 1); fprintf(out, "OK\n"); fflush(out); continue; }
+    if (line[0] == 'C') { node.short_result = atoi(line + 1) ? LXMF_SENT_DELIVERED : LXMF_SENT_UNCONFIRMED; fprintf(out, "OK\n"); fflush(out); continue; }
+    if (line[0] == 'P') {
+      int outcome = 0, waiting = 0;
+      if (sscanf(line + 1, "%d %d", &outcome, &waiting) == 2) { node.fetch_outcome = outcome; node.fetch_waiting = waiting; }
+      fprintf(out, "OK\n"); fflush(out); continue;
+    }
     if (line[0] == 'M') { mute = atoi(line + 1); fprintf(out, "OK\n"); fflush(out); continue; }
     if (line[0] == 'D') { drop_in = atoi(line + 1); fprintf(out, "OK\n"); fflush(out); continue; }
     if (line[0] != 'S') { continue; }

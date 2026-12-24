@@ -172,11 +172,12 @@ local msg = app.messages
 run(c.PREV_PAGE)
 run(0, 60)
 check(#msg.inbox == 1 and #msg.peers == 2, "inbox and peers fetched")
-check(shows("* Beat") and shows("New message"), "unread message from a named peer listed")
+check(shows("* Beat") and shows("New message") and shows("[ Fetch from a node ]"), "unread message from a named peer listed")
+check(#msg.nodes == 2 and msg:chosenNode() == nil, "propagation nodes fetched, none chosen")
 check(msg.unread == 1, "one unread")
 
--- Read it
-run(c.NEXT); run(c.ENTER); run(0, 30)
+-- Read it: the third row, after New message and Fetch
+run(c.NEXT); run(c.NEXT); run(c.ENTER); run(0, 30)
 check(msg.view == "read" and shows("From Beat") and shows("verified"), "message opened")
 check(shows("Hoi! Are you on the hill today?"), "message text shown")
 run(c.EXIT); run(0, 60)
@@ -190,7 +191,7 @@ local function pick(item)
   while msg.wheel ~= at do run(msg.wheel < at and c.NEXT or c.PREV) end
   run(c.ENTER)
 end
-run(c.PREV); run(c.ENTER)
+run(c.PREV); run(c.PREV); run(c.ENTER)
 check(msg.view == "peers" and shows("Announce this node") and shows("Anna"), "peer list")
 -- Beat was heard last, so Anna is second
 run(c.NEXT); run(c.NEXT); run(c.ENTER)
@@ -204,6 +205,18 @@ check(app.page == 3 and msg.view == "write", "page keys ignored while writing")
 pick("\1")
 run(0, 60)
 check(app.note == "Sent to Anna" and msg.view == "list", "sent (note: " .. tostring(app.note) .. ")")
+-- The module reports later that the recipient confirmed it
+run(0, 60)
+check(app.note == "Delivered to Anna", "short message confirmed (note: " .. tostring(app.note) .. ")")
+-- Or that no confirmation came
+H.sim("C 0")
+run(c.ENTER); run(c.NEXT); run(c.NEXT); run(c.ENTER)
+check(msg.view == "write" and msg.to.name == "Anna", "writing to Anna again")
+pick("n"); pick("\1"); run(0, 60)
+check(app.note == "Sent to Anna", "second short message sent (note: " .. tostring(app.note) .. ")")
+run(0, 60)
+check(app.note == "No confirmation from Anna", "missing confirmation reported (note: " .. tostring(app.note) .. ")")
+H.sim("C 1")
 
 -- With the radio off the module refuses, and the text is kept
 app.edit.on = false
@@ -233,7 +246,7 @@ run(0, 80)
 check(msg.unread == 1 and shows("(1 new)"), "new message announced in the title bar")
 run(c.PREV_PAGE); run(0, 10)
 check(shows("* c3c3c3c3..."), "unknown sender shown by address")
-run(c.NEXT); run(c.ENTER); run(0, 30)
+run(c.NEXT); run(c.NEXT); run(c.ENTER); run(0, 30)
 check(msg.view == "read" and shows("sender not verified") and shows("Who is this?"), "unverified message is marked")
 -- Reply: the module does not know this sender
 run(c.ENTER)
@@ -264,7 +277,7 @@ end
 writeLong(); run(0, 30)
 check(app.note == "Sending to Anna..." and msg.view == "list", "long message accepted (note: " .. tostring(app.note) .. ")")
 writeLong(); run(0, 30)
-check(app.note == "Still sending the previous long message" and msg.view == "write" and msg.text == longText,
+check(app.note == "Busy with another transfer" and msg.view == "write" and msg.text == longText,
   "second long message refused meanwhile, text kept (note: " .. tostring(app.note) .. ")")
 run(c.EXIT)
 run(0, 200)
@@ -275,6 +288,79 @@ check(app.note == "Sending to Anna...", "next long message accepted after the fi
 run(0, 200)
 check(app.note == "Not delivered to Anna", "failure reported (note: " .. tostring(app.note) .. ")")
 
+-- An outcome for a message this tool did not send (or has forgotten) still reads sensibly
+msg:notify({ 0x02, 1, 200 })
+check(app.note == "Delivered to recipient", "outcome with an unknown tag")
+-- Only the last few sent messages are remembered
+for tag = 1, Messages.SENT_KEPT + 3 do msg:remember(tag, "P" .. tag, false) end
+check(msg.sent[1] == nil and msg.sent[3] == nil and msg.sent[4] ~= nil and #msg.sentTags == Messages.SENT_KEPT, "oldest sent messages forgotten")
+msg:notify({ 0x02, 2, 4 })
+check(app.note == "No confirmation from P4" and msg.sent[4] == nil, "outcome matched by tag")
+
+-- ---- Messages left at a propagation node -------------------------------------------
+
+msg.view, msg.focus = "list", 1
+run(0, 60)
+check(shows("[ Fetch from a node ]"), "no node chosen yet")
+run(c.NEXT); run(c.ENTER); run(0, 20)
+-- The node heard last comes first; it announced no name
+check(msg.view == "nodes" and shows("[ Fetch messages ]") and shows("  d2d2d2d2...") and shows("  Hilltop"), "nodes heard are listed")
+run(c.ENTER); run(0, 20)
+check(app.note == "Choose a node first" and msg.view == "nodes", "no fetch without a node")
+run(c.NEXT); run(c.NEXT); run(c.ENTER); run(0, 40)
+check(app.note == "Fetching from Hilltop from now on", "node chosen (note: " .. tostring(app.note) .. ")")
+check(shows("> Hilltop") and msg.nodes[1].name == "Hilltop" and msg.nodes[1].selected, "chosen node marked and listed first")
+run(c.PREV); run(c.PREV); run(c.ENTER); run(0, 30)
+check(app.note == "Fetching from Hilltop..." and msg.view == "list", "fetch started (note: " .. tostring(app.note) .. ")")
+check(shows("[ Fetch from Hilltop ]"), "list names the chosen node")
+local function fetchNow()
+  msg.view, msg.focus = "list", 2
+  run(c.ENTER); run(c.ENTER); run(0, 30)
+end
+fetchNow()
+check(app.note == "Busy with another transfer" and msg.view == "nodes", "second fetch refused meanwhile (note: " .. tostring(app.note) .. ")")
+run(c.EXIT)
+check(msg.view == "list" and msg.focus == 2 and not exited, "exit returns to the list")
+-- A long message cannot go out while fetching either
+writeLong(); run(0, 30)
+check(app.note == "Busy with another transfer" and msg.view == "write", "long message refused while fetching (note: " .. tostring(app.note) .. ")")
+run(c.EXIT)
+run(0, 120)
+check(app.note == "Fetched 2", "fetch reported (note: " .. tostring(app.note) .. ")")
+run(0, 40)
+check(#msg.inbox == 4 and msg.unread == 2 and shows("* Anna"), "fetched messages are in the inbox")
+run(c.NEXT); run(c.NEXT); run(c.ENTER); run(0, 30)
+check(msg.view == "read" and shows("Left at the node 2") and shows("verified"), "fetched message opened")
+run(c.EXIT)
+
+-- More waiting than one fetch takes: the rest stays at the node
+H.sim("P 0 6")
+fetchNow(); run(0, 120)
+check(app.note == "Fetched 4, 2 left at the node", "partial fetch reported (note: " .. tostring(app.note) .. ")")
+run(0, 40)
+check(#msg.inbox == 8, "inbox is full")
+-- The list scrolls: the oldest message is off screen until the focus reaches it
+check(not shows("  Beat"), "oldest message below the screen")
+for _ = 1, 9 do run(c.NEXT) end
+check(msg.focus == 10 and shows("  Beat") and shows("[ New message ]"), "list scrolled to the oldest message")
+local rows = 0
+for _, t in ipairs(screen) do if t.text:find("Anna", 1, true) or t.text:find("Beat", 1, true) or t.text:find("c3c3", 1, true) then rows = rows + 1 end end
+check(rows == Messages.LIST_ROWS, "six inbox rows on screen (" .. rows .. ")")
+
+-- Nothing there, a failed fetch, a node that refuses
+H.sim("P 0 0")
+fetchNow(); run(0, 120)
+check(app.note == "Nothing waiting at the node", "empty node reported (note: " .. tostring(app.note) .. ")")
+H.sim("P 1 0")
+fetchNow(); run(0, 120)
+check(app.note == "Fetch failed", "failed fetch reported (note: " .. tostring(app.note) .. ")")
+H.sim("P 2 0")
+fetchNow(); run(0, 120)
+check(app.note == "The node refuses this module", "refusal reported (note: " .. tostring(app.note) .. ")")
+msg:notify({ 0x03, 0, 0, 3 })
+check(app.note == "3 at the node, too large to fetch", "messages too large reported")
+msg.view, msg.focus = "list", 1
+
 -- A second instance starts its Radio page from the module's settings
 local app2 = App.new(M, M.new(H.io), lcd, c)
 for _ = 1, 150 do H.run(function() app2:run(0) end) end
@@ -284,9 +370,10 @@ run(c.EXIT)
 check(exited, "exit leaves the tool")
 
 local q = H.sim("Q")
-local sends, announces, lastHex, lastTime, saved, longSends = q:match("Q %d+ %d+ (%d+) (%d+) (%x+) (%d+) (%d+) (%d+)")
+local sends, announces, lastHex, lastTime, saved, longSends, fetches, node = q:match("Q %d+ %d+ (%d+) (%d+) (%x+) (%d+) (%d+) (%d+) (%d+) (%d+)")
 check(saved == "1", "module kept the start-up settings")
-check(tonumber(sends) == 3 and tonumber(longSends) == 2 and tonumber(announces) == 0, "module sent one short and two long messages and no announce")
+check(tonumber(sends) == 4 and tonumber(longSends) == 2 and tonumber(announces) == 0, "module sent two short and two long messages and no announce")
+check(tonumber(fetches) == 5 and tonumber(node) == 0xD1, "module fetched five times from the chosen node")
 check(lastHex == (longText:gsub(".", function(ch) return string.format("%02X", ch:byte()) end)), "module received the long text unchanged")
 check(tonumber(lastTime) >= 1766500000, "message carries the radio's clock")
 print(string.format("test_app: %d checks, %d failures", checks, failures))

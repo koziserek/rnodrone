@@ -27,8 +27,8 @@ The Bandit Nano firmware compiles, including the radio-bay link. Its power, band
 rules, the link, the LXMF message format and the EdgeTX Lua tool (status, radio settings,
 messages) pass host-side tests, the tool against the module's real link code; the tool has
 also run inside EdgeTX's native build for the V12. Messaging is
-limited to short messages (up to 1000 bytes of text out; single packets and link deliveries
-in) and has not been tried against another LXMF node.
+limited to short messages (up to 1000 bytes of text out; single packets, link deliveries and
+fetching from a propagation node in) and has not been tried against another LXMF node.
 Nothing has been flashed or tested on hardware yet; `docs/06-first-hardware-session.md` is the checklist for that.
 
 ## Safety

@@ -50,11 +50,17 @@ Multi-byte numbers are big-endian. A hash is a 16-byte LXMF address.
 | `0x31` | SET_NAME | name, 1 to 24 bytes | none |
 | `0x32` | ANNOUNCE | none | none |
 | `0x40` | PEER_LIST | none | count, then per peer, most recently heard first: hash, name length, name |
-| `0x50` | MSG_SEND | destination hash, time (4, seconds since 1970, from the radio's clock), text (1 to 1000 bytes) | none. Text of up to 287 bytes is sent at once as a single packet. Longer text is delivered over a link: `OK` means the attempt has started, `BUSY` that the previous long message is still on its way; the outcome follows as a notification |
+| `0x44` | PN_LIST | none | count, then per propagation node: flags (`0x01` chosen, `0x02` heard since power-up), hash, name length, name. The chosen node comes first, the others most recently heard first |
+| `0x45` | PN_SET | hash of the node to fetch from, or nothing for none | none |
+| `0x50` | MSG_SEND | destination hash, time (4, seconds since 1970, from the radio's clock), text (1 to 1000 bytes) | the message's tag (1 to 255). Text of up to 287 bytes is sent at once as a single packet. Longer text is delivered over a link: `OK` means the attempt has started, `BUSY` that another long message or a fetch is still running. The outcome follows as a notification with the same tag |
 | `0x51` | MSG_LIST | none | count, then per message, newest first: id, flags, sender hash, time (4), length (2) |
 | `0x52` | MSG_GET | id | flags, sender hash, time (4), text; marks the message read |
 | `0x53` | MSG_DELETE | id | none |
-| `0x7F` | NOTIFY | (module to radio) | type `0x01` new message, followed by the number of unread messages; type `0x02` outcome of a long message, followed by 1 (delivered) or 0 (not delivered) |
+| `0x54` | MSG_FETCH | none | none. Starts a fetch from the chosen propagation node: `OK` means it has started, `BAD_ARG` that no node is chosen, `NOT_FOUND` that the node is not reachable yet, `BUSY` that a fetch or a long message is still running. The outcome follows as a notification |
+| `0x7F` | NOTIFY | (module to radio) | type `0x01` new message, followed by the number of unread messages; type `0x02` outcome of a sent message, followed by the outcome (1 confirmed by the recipient, 0 long message not delivered, 2 short message not confirmed in time) and the message's tag; type `0x03` a fetch ended, followed by the outcome (0 done, 1 failed, 2 refused by the node), the number of messages fetched and the number left at the node |
+
+The module queues notifications and hands them to the link one at a time, so two that arise
+together both arrive.
 
 Message flags: `0x01` signature verified, `0x02` sender unknown so the signature could not be
 checked, `0x04` read, `0x08` text cut short.
@@ -126,18 +132,25 @@ with the rotary encoder.
 |---|---|---|
 | LXMF message format | `LxmfCodec.h` | Host-tested against vectors made with the reference encoder (LXMF 0.9.6) |
 | Inbox, peer list, request layouts | `LxmfStore.h` | Host-tested |
-| Bookkeeping of a long outgoing message | `LxmfSend.h` | Host-tested |
+| Bookkeeping of a long outgoing message, message tags, notification queue | `LxmfSend.h` | Host-tested |
+| Propagation node list, fetch requests and responses, bookkeeping of a fetch | `LxmfPropagation.h` | Host-tested, the encodings against vectors made with the reference encoder |
 | Glue to the Reticulum stack | `LxmfNode.h` | Compiles; never run, never exchanged a message with another LXMF node |
 | Messages page | `edgetx/SCRIPTS/TOOLS/rnode/messages.lua` | Host-tested against the simulated module, and run inside EdgeTX's native V12 build |
 
 Limits of this version:
 
-- **Sending:** up to 287 bytes of text as a single packet, with no delivery confirmation.
-  Longer text, up to 1000 bytes, goes over a link the module opens to the recipient, as one
-  packet on the link or as an uncompressed resource; one such message at a time. The module
-  reports "delivered" when the recipient's proof arrives and "not delivered" if the link
-  fails or nothing is confirmed within 3 minutes. Long sending is compile-checked only on the
-  module; the tool side is tested against the simulated module.
+- **Sending:** up to 287 bytes of text as a single packet. Longer text, up to 1000 bytes,
+  goes over a link the module opens to the recipient, as one packet on the link or as an
+  uncompressed resource; one such message at a time. Long sending is compile-checked only on
+  the module; the tool side is tested against the simulated module.
+- **Delivery confirmation:** the module reports "delivered" when the recipient's proof
+  arrives. For a long message it reports "not delivered" if the link fails or nothing is
+  confirmed within 3 minutes. For a short message it reports "no confirmation" when the
+  stack's wait for the proof runs out; the message may still have arrived, because the proof
+  can get lost too. How long that wait is on a LoRa link has not been measured. The tool
+  matches outcomes to messages by tag and remembers the last 8 sent. Compile-checked only on
+  the module.
+- **A message is not left at a propagation node** when its recipient cannot be reached.
 - **Receiving:** single packets, and messages a sender delivers over a link it opens to this
   node ("direct" delivery; which method Sideband and NomadNet pick by default is not checked), either as one packet
   on the link or as a resource of up to 2048 bytes. The inbox keeps the first 320 bytes of
@@ -148,7 +161,17 @@ Limits of this version:
   (`compression_support_from_app_data`). A sender that ignores the list, or has not heard the
   announce, compresses long messages and they do not arrive. Messages short enough for one
   link packet (roughly 300 bytes of text) are never compressed.
-- **No propagation nodes.** A message left at a propagation node is not fetched.
+- **Fetching from a propagation node:** on request only (Messages page, "Fetch from ..."),
+  from a node the user chooses among the last 4 heard announcing as a serving
+  `lxmf.propagation` node. The choice is kept in a file of its own in the Reticulum store.
+  One fetch opens a link to the node, identifies the module to it, asks for the
+  list of waiting messages, asks for the 4 smallest with a 2 kB transfer limit, and tells the
+  node which arrived so that it deletes them. More waiting messages need another fetch. A
+  message of more than about 1.9 kB is never fetched and stays at the node until it expires
+  there. The protocol follows LXMF 0.9.6 (`LXMRouter.request_messages_from_propagation_node`
+  and `message_get_request`). Compile-checked only on the module, and not checked: that the
+  node's answers arrive uncompressed. The reference sends an answer compressed only when
+  that makes it smaller, which encrypted messages and message ids should not allow.
 - **No stamps.** A recipient that requires a stamp cost will reject messages from this node.
 - **No ratchets** in the on-device stack (listed as open in microReticulum).
 - **Small inbox.** 8 messages and 16 peers. When the inbox is full, the oldest read message is
