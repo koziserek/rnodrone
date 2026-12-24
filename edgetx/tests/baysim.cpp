@@ -52,7 +52,7 @@ int main(int argc, char **argv) {
   FILE *in = fopen(argv[1], "r");
   FILE *out = fopen(argv[2], "w");
   if (!in || !out) { perror("open"); return 2; }
-  BayLinkHost host = {&node, fake_kiss_exec, fake_request};
+  BayLinkHost host = {&node, fake_kiss_exec, fake_request, fake_live_caps};
   baylink_service_init(&svc, &host, "RNode", 1, 86);
 
   fake_module_seed();

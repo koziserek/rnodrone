@@ -228,7 +228,7 @@ function Msg:fetch()
     elseif status == M.ERR_BUSY then
       app.note = "Busy with another transfer"
     elseif status == M.ERR_NO_TRANSPORT then
-      app.note = Msg.NEEDS_STARTUP
+      app:needsStartup(Msg.NEEDS_STARTUP)
     elseif status == M.ERR_BAD_ARG then
       app.note = "Choose a node first"
     elseif status then
@@ -304,7 +304,7 @@ function Msg:send()
     elseif status == M.ERR_BUSY then
       app.note = "Busy with another transfer"
     elseif status == M.ERR_NO_TRANSPORT then
-      app.note = Msg.NEEDS_STARTUP
+      app:needsStartup(Msg.NEEDS_STARTUP)
     elseif status then
       app.note = "Module refused (" .. status .. ")"
     else
@@ -319,7 +319,7 @@ function Msg:announce()
   app:submit(M.OP_ANNOUNCE, {}, function(status)
     if status == M.OK then app.note = "Announced"
     elseif status == M.ERR_REFUSED then app.note = "The radio is off (see the Radio page)"
-    elseif status == M.ERR_NO_TRANSPORT then app.note = Msg.NEEDS_STARTUP
+    elseif status == M.ERR_NO_TRANSPORT then app:needsStartup(Msg.NEEDS_STARTUP)
     else app.note = "Announce failed" end
   end)
 end

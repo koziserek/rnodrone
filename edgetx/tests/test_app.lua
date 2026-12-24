@@ -82,6 +82,7 @@ check(app.hello and app.hello.fwMajor == 1 and app.hello.fwMinor == 86, "hello r
 run(0, 40)
 check(shows("Firmware") and shows("1.86"), "status page shows the firmware version")
 check(shows("Off"), "radio reported off")
+check(shows("Messaging") and shows("Ready"), "status page shows messaging ready")
 
 -- ---- Radio page ----------------------------------------------------------------------
 
@@ -372,7 +373,15 @@ msg.view, msg.to, msg.text, msg.wheel = "write", anna, "hi", 4
 run(0); pick("\1"); run(0, 30)
 check(app.note == Messages.NEEDS_STARTUP and msg.view == "write" and msg.text == "hi", "send needs standalone mode, text kept")
 run(c.EXIT)
+local pageWas = app.page
+app.page = 1; run(0)
+check(shows("Needs start-up settings"), "status page shows that messaging needs start-up settings")
+app.hello = nil; app.helloAt = nil; run(0, 60)
+check(app.hello and app.hello.caps & 0x04 == 0, "module reports no standalone mode at hello")
 H.sim("T 1")
+app.hello = nil; app.helloAt = nil; run(0, 60)
+check(app.hello and app.hello.caps & 0x04 ~= 0, "module reports standalone mode at hello")
+app.page = pageWas
 msg.view, msg.focus = "list", 1
 
 -- A second instance starts its Radio page from the module's settings

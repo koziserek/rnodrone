@@ -264,6 +264,13 @@ end
 
 -- ---- Drawing ----------------------------------------------------------------------
 
+-- The module refused for lack of standalone mode: say so, and correct the
+-- Status page in case the module restarted without the tool noticing
+function App:needsStartup(text)
+  self.note = text
+  if self.hello then self.hello.caps = self.hello.caps & ~0x04 end
+end
+
 function App:row(y, label, value, flags)
   local lcd, c = self.lcd, self.c
   lcd.drawText(10, y, label, c.TEXT)
@@ -301,6 +308,10 @@ function App:draw()
     self:row(136, "SF / CR", (s.sf or "-") .. "  4/" .. (s.cr or "-"))
     local mw = App.POWER_MW[s.txp]
     self:row(160, "TX power", s.txp and s.txp ~= 0xFF and (s.txp .. " dBm" .. (mw and (" (" .. mw .. " mW)") or "")) or "-")
+    -- Sending needs the module in standalone mode (start-up settings saved)
+    local messaging = "Not in this firmware"
+    if h.caps & 0x02 ~= 0 then messaging = h.caps & 0x04 ~= 0 and "Ready" or "Needs start-up settings" end
+    self:row(184, "Messaging", messaging)
   elseif self.page == 2 then
     for i, f in ipairs(FIELDS) do
       local y = 34 + (i - 1) * 21

@@ -74,7 +74,7 @@ local link = M.new(io_)
 -- HELLO
 local r = call(link, M.OP_HELLO)
 check(r.done and r.status == M.OK, "hello answered")
-check(r.data[1] == 1 and r.data[4] == 0x03 and ((r.data[5] << 8) | r.data[6]) == 1024, "hello content")
+check(r.data[1] == 1 and r.data[4] == 0x07 and ((r.data[5] << 8) | r.data[6]) == 1024, "hello content")
 check(link:alive(), "module heard")
 
 -- Configure the radio through the KISS tunnel, as the tool does

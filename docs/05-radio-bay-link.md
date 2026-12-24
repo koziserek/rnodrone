@@ -44,7 +44,7 @@ Multi-byte numbers are big-endian. A hash is a 16-byte LXMF address.
 
 | Opcode | Name | Request | Response |
 |---|---|---|---|
-| `0x01` | HELLO | none | protocol version, firmware major, minor, capabilities, max message length (2) |
+| `0x01` | HELLO | none | protocol version, firmware major, minor, capabilities (bit 0 KISS tunnel, bit 1 messaging, bit 2 standalone mode, read at each HELLO), max message length (2) |
 | `0x10` | KISS | KISS byte stream | KISS byte stream (see below) |
 | `0x30` | GET_IDENT | none | this node's hash, display name |
 | `0x31` | SET_NAME | name, 1 to 24 bytes | none |
@@ -135,7 +135,7 @@ with the rotary encoder.
 | Inbox, peer list, request layouts | `LxmfStore.h` | Host-tested |
 | Bookkeeping of a long outgoing message, message tags, notification queue | `LxmfSend.h` | Host-tested |
 | Propagation node list, fetch requests and responses, bookkeeping of a fetch | `LxmfPropagation.h` | Host-tested, the encodings against vectors made with the reference encoder |
-| Glue to the Reticulum stack | `LxmfNode.h` | Runs on a computer against the Python reference (rns 1.1.9, lxmf 0.9.6) over a local UDP link: `firmware/microReticulum_Firmware/tests/interop`, 67 checks. Not run on the module |
+| Glue to the Reticulum stack | `LxmfNode.h` | Runs on a computer against the Python reference (rns 1.1.9, lxmf 0.9.6) over a local UDP link: `firmware/microReticulum_Firmware/tests/interop`, 99 checks. Also run with the tool in front, keys to screen: `edgetx/tests/chain`, 32 checks. Not run on the module |
 | Messages page | `edgetx/SCRIPTS/TOOLS/rnode/messages.lua` | Host-tested against the simulated module, and run inside EdgeTX's native V12 build |
 
 What the run against the reference covers: announces both ways, messages both ways as a
@@ -144,20 +144,29 @@ fetching from the reference as a propagation node, and what is kept over a resta
 does not cover: the radio and its timing, the module's flash file system, the bay link, the
 ESP32's memory limits, and other clients such as Sideband or NomadNet.
 
-That run found two things:
+That run found three things:
 
 - **The module must be in standalone mode to send, announce or fetch.** The firmware runs the
   Reticulum stack with transport only when start-up settings are saved (its "TNC mode"), and
   without transport the stack opens neither its store of known identities nor its path table.
   It then cannot look up a recipient, and a peer's announce does not make it a peer. The module
   answers these three operations with status 7, and the tool says "Save start-up settings and
-  restart the module first". So: apply the radio settings, save them as start-up settings, and
+  restart the module first". The tool's Status page shows it up front: "Messaging: Ready" or
+  "Needs start-up settings". So: apply the radio settings, save them as start-up settings, and
   power-cycle the module before using the Messages page.
 - **A library fault that broke fetching.** microReticulum (at `5dd9af9`) drops the answer to a
   request when it arrives as a single packet and is not a byte string; a propagation node
   answers with a list. `patches/patch_microreticulum.py` in the firmware directory patches the
   fetched library before the Bandit Nano build, and stops the build if the library has changed
   so that the patch no longer fits. Not reported upstream yet.
+
+- **The on-device stack never gives up on a link.** microReticulum's link watchdog is not
+  implemented: a link request that gets no answer stays pending, no keep-alives are sent, and
+  a link whose other end vanished is never closed. The module therefore gives up on its own
+  links itself: after 45 s if the link has not come up (`LXMF_LINK_SETUP_MS`), after 3 minutes
+  for a long message and 5 minutes for a fetch. Still open: a link a peer opened to the
+  module stays in memory if that peer disappears without closing it. The reference closes its
+  links, so this needs a peer that vanishes mid-delivery, but nothing bounds it yet.
 
 Limits of this version:
 

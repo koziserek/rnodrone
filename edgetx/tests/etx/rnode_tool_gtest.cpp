@@ -79,7 +79,7 @@ TEST(RNodeTool, runsInEdgeTX)
   simuFatfsSetPaths(RNODRONE_EDGETX_DIR, nullptr);
 
   // The module, with two peers, two propagation nodes and one message waiting
-  BayLinkHost host = {&rnodeNode, fake_kiss_exec, fake_request};
+  BayLinkHost host = {&rnodeNode, fake_kiss_exec, fake_request, fake_live_caps};
   baylink_service_init(&rnodeSvc, &host, "RNode", 1, 86);
   fake_module_seed();
 

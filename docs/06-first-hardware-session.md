@@ -126,8 +126,9 @@ turns it on.
 - [ ] Apply settings twice in a row, and open and close the tool several times: the link must
       keep answering.
 - [ ] "Save as start-up settings", then power-cycle the module: the Status page shows the
-      radio on with the saved settings. "Clear start-up settings" and another power cycle:
-      the radio is off.
+      radio on with the saved settings and "Messaging: Ready". "Clear start-up settings" and
+      another power cycle: the radio is off and the page shows "Messaging: Needs start-up
+      settings".
 - [ ] Sticks and switches stay responsive while the tool is open.
 
 ## 11. Messaging

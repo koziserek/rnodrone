@@ -44,6 +44,14 @@ Set `LUA` to run them with another interpreter. They also pass under a Lua built
 `-DLUA_32BITS`, which is how EdgeTX configures its numbers. The runner refuses string method
 calls in the tool's files.
 
+The whole chain: `tests/chain/run.sh` runs the tool against the module's real link service and
+messaging code (the program in `firmware/microReticulum_Firmware/tests/interop`) and the Python
+reference implementation of Reticulum and LXMF, joined over UDP on this computer. A script
+presses the tool's keys and reads its screen: announce, write a short and a long message,
+read and answer one, choose a propagation node and fetch from it. It needs PlatformIO, Lua 5.3
+and a Python with the `rns` and `lxmf` packages. There is no RNode command parser in that
+program, so the Radio page is not part of it.
+
 Inside EdgeTX: `tests/etx/run_in_edgetx.sh <EdgeTX source> <EdgeTX build dir>` adds one test
 to EdgeTX's own native test binary (`gtests-radio`, V12 target) and runs it. The tool is
 loaded from this directory as the SD card and driven through key events with EdgeTX's real
