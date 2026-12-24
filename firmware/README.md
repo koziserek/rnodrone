@@ -4,7 +4,9 @@ Phase 1: RNode firmware for the RadioMaster Bandit Nano.
 
 `microReticulum_Firmware/` is a git submodule of `attermann/microReticulum_Firmware`, on the local
 branch `bandit-nano`. The branch adds the board `BOARD_BANDIT_NANO` and the PlatformIO environment
-`radiomaster-bandit-nano`. The submodule still points at the upstream URL: to push the branch,
+`radiomaster-bandit-nano`. It also adds `BOARD_TBEAM_1W` (environment `lilygo-t-beam-1w`), a LilyGO T-Beam 1W to use as
+the second node on the bench, with the same power, band and airtime rules; see
+`docs/07-tbeam-1w.md`. The submodule still points at the upstream URL: to push the branch,
 fork the repository and change the submodule URL.
 
 ## Build

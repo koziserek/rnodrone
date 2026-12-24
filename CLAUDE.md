@@ -14,5 +14,7 @@ integration for the HelloRadio V12 (STM32H750). Plans and hardware facts live in
   (869.400 to 869.650 MHz, see `docs/02-phase1-bandit-rnode.md`). Defaults and examples use
   869.525 MHz, at most 500 mW, never 915 MHz.
 - Pin numbers and PA values come from the ELRS layout and Meshtastic variant cited in
-  `docs/02-phase1-bandit-rnode.md`; do not change them without a source.
+  `docs/02-phase1-bandit-rnode.md`; do not change them without a source. The same holds for
+  the LilyGO T-Beam 1W (second node for bench tests), whose sources are in
+  `docs/07-tbeam-1w.md`.
 - Nothing here has been verified on hardware until a doc says so. Mark unverified claims.
