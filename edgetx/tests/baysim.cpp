@@ -12,6 +12,7 @@
 //   M <n>      lose the next n frames from the module (a silent module)
 //   F <0|1>    outcome of long messages from now on: not delivered or delivered
 //   C <0|1>    short messages from now on: not confirmed or confirmed
+//   T <0|1>    the module is not, or is, in standalone mode
 //   P <outcome> <n>   fetching from the propagation node from now on: its
 //              outcome (0 done, 1 failed, 2 refused) and the messages waiting there
 //   I <hex source hash> <hex text>   a message arrives over the air
@@ -79,6 +80,7 @@ int main(int argc, char **argv) {
     }
     if (line[0] == 'F') { node.long_result = atoi(line + 1); fprintf(out, "OK\n"); fflush(out); continue; }
     if (line[0] == 'C') { node.short_result = atoi(line + 1) ? LXMF_SENT_DELIVERED : LXMF_SENT_UNCONFIRMED; fprintf(out, "OK\n"); fflush(out); continue; }
+    if (line[0] == 'T') { node.standalone = atoi(line + 1) != 0; fprintf(out, "OK\n"); fflush(out); continue; }
     if (line[0] == 'P') {
       int outcome = 0, waiting = 0;
       if (sscanf(line + 1, "%d %d", &outcome, &waiting) == 2) { node.fetch_outcome = outcome; node.fetch_waiting = waiting; }

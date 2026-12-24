@@ -132,8 +132,12 @@ turns it on.
 
 ## 11. Messaging
 
-With the radio on (Radio page) and a second LXMF node in range, for example Sideband or
-NomadNet on a computer with its own RNode:
+With a second LXMF node in range, for example Sideband or NomadNet on a computer with its own
+RNode. Messaging needs the module in standalone mode: on the Radio page apply the settings,
+choose "Save as start-up settings", and power-cycle the module (antenna attached).
+
+- [ ] Before that, with no start-up settings saved: "Announce this node" answers "Save
+      start-up settings and restart the module first".
 
 - [ ] Messages page, New message, Announce this node: the other node lists this node as "RNode".
 - [ ] The other node's announce makes it appear in the tool's recipient list.

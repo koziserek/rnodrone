@@ -36,6 +36,9 @@ struct FakeRNode {
   struct Note { int left; uint8_t data[4]; uint8_t len; };
   std::vector<Note> notes;
   std::string name = "RNode";
+  // Standalone mode (start-up settings in effect); without it the firmware
+  // refuses to announce, send and fetch
+  bool standalone = true;
 };
 
 static LxmfStore fake_store;
@@ -87,6 +90,9 @@ static inline size_t fake_kiss_exec(void *ctx, const uint8_t *in, size_t in_len,
 
 static inline uint8_t fake_request(void *ctx, uint8_t opcode, const uint8_t *in, size_t in_len, uint8_t *out, size_t out_max, size_t *out_len) {
   FakeRNode *r = (FakeRNode *)ctx;
+  if (!r->standalone && (opcode == BAYLINK_OP_ANNOUNCE || opcode == BAYLINK_OP_MSG_SEND || opcode == BAYLINK_OP_MSG_FETCH)) {
+    return BAYLINK_ERR_NO_TRANSPORT;
+  }
   switch (opcode) {
     case 0x60:   // test only
       r->sinks++;

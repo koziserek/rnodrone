@@ -60,8 +60,10 @@ state mismatch if the firmware answers with a different value than it asked for.
 
 The radio-bay link (`docs/05-radio-bay-link.md`) is compiled in: the module answers the radio's
 CRSF ping, carries RNode settings commands and serves LXMF messaging (sends single packets and, for longer text, over a link, and reports delivery; receives
-single packets and link deliveries, fetches from a propagation node on request, inbox saved to flash). None of it has run on hardware, and the messaging has not been tried against
-another LXMF node.
+single packets and link deliveries, fetches from a propagation node on request, inbox saved to flash). None of it has run on hardware. The messaging code passes a run against the Python reference
+implementation on a computer (`microReticulum_Firmware/tests/interop`); it needs the module in standalone mode
+(start-up settings saved), and the build patches one fault in the fetched microReticulum library
+(`microReticulum_Firmware/patches/patch_microreticulum.py`).
 
 Not done: joystick input, TCXO register (left off, as in ELRS).
 

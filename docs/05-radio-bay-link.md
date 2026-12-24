@@ -65,7 +65,8 @@ together both arrive.
 Message flags: `0x01` signature verified, `0x02` sender unknown so the signature could not be
 checked, `0x04` read, `0x08` text cut short.
 
-Status codes used by messaging: 3 (busy) while the Reticulum stack is not up, 4 (too large),
+Status codes used by messaging: 7 (no transport) for ANNOUNCE, MSG_SEND and MSG_FETCH while the
+module is not in standalone mode, 3 (busy) while the Reticulum stack is not up, 4 (too large),
 5 (not found) for an unknown message id or a recipient the module has not heard an announce
 from (it then asks the network for a path, so a later attempt may succeed), 6 (refused) when
 the radio is off.
@@ -134,27 +135,46 @@ with the rotary encoder.
 | Inbox, peer list, request layouts | `LxmfStore.h` | Host-tested |
 | Bookkeeping of a long outgoing message, message tags, notification queue | `LxmfSend.h` | Host-tested |
 | Propagation node list, fetch requests and responses, bookkeeping of a fetch | `LxmfPropagation.h` | Host-tested, the encodings against vectors made with the reference encoder |
-| Glue to the Reticulum stack | `LxmfNode.h` | Compiles; never run, never exchanged a message with another LXMF node |
+| Glue to the Reticulum stack | `LxmfNode.h` | Runs on a computer against the Python reference (rns 1.1.9, lxmf 0.9.6) over a local UDP link: `firmware/microReticulum_Firmware/tests/interop`, 67 checks. Not run on the module |
 | Messages page | `edgetx/SCRIPTS/TOOLS/rnode/messages.lua` | Host-tested against the simulated module, and run inside EdgeTX's native V12 build |
+
+What the run against the reference covers: announces both ways, messages both ways as a
+single packet, as a packet over a link and as a resource over a link, delivery notifications,
+fetching from the reference as a propagation node, and what is kept over a restart. What it
+does not cover: the radio and its timing, the module's flash file system, the bay link, the
+ESP32's memory limits, and other clients such as Sideband or NomadNet.
+
+That run found two things:
+
+- **The module must be in standalone mode to send, announce or fetch.** The firmware runs the
+  Reticulum stack with transport only when start-up settings are saved (its "TNC mode"), and
+  without transport the stack opens neither its store of known identities nor its path table.
+  It then cannot look up a recipient, and a peer's announce does not make it a peer. The module
+  answers these three operations with status 7, and the tool says "Save start-up settings and
+  restart the module first". So: apply the radio settings, save them as start-up settings, and
+  power-cycle the module before using the Messages page.
+- **A library fault that broke fetching.** microReticulum (at `5dd9af9`) drops the answer to a
+  request when it arrives as a single packet and is not a byte string; a propagation node
+  answers with a list. `patches/patch_microreticulum.py` in the firmware directory patches the
+  fetched library before the Bandit Nano build, and stops the build if the library has changed
+  so that the patch no longer fits. Not reported upstream yet.
 
 Limits of this version:
 
 - **Sending:** up to 287 bytes of text as a single packet. Longer text, up to 1000 bytes,
   goes over a link the module opens to the recipient, as one packet on the link or as an
-  uncompressed resource; one such message at a time. Long sending is compile-checked only on
-  the module; the tool side is tested against the simulated module.
+  uncompressed resource; one such message at a time.
 - **Delivery confirmation:** the module reports "delivered" when the recipient's proof
   arrives. For a long message it reports "not delivered" if the link fails or nothing is
   confirmed within 3 minutes. For a short message it reports "no confirmation" when the
   stack's wait for the proof runs out; the message may still have arrived, because the proof
   can get lost too. How long that wait is on a LoRa link has not been measured. The tool
-  matches outcomes to messages by tag and remembers the last 8 sent. Compile-checked only on
-  the module.
+  matches outcomes to messages by tag and remembers the last 8 sent.
 - **A message is not left at a propagation node** when its recipient cannot be reached.
 - **Receiving:** single packets, and messages a sender delivers over a link it opens to this
   node ("direct" delivery; which method Sideband and NomadNet pick by default is not checked), either as one packet
   on the link or as a resource of up to 2048 bytes. The inbox keeps the first 320 bytes of
-  text and marks the message as cut. Link delivery is compile-checked only.
+  text and marks the message as cut.
 - **No decompression.** The on-device stack cannot unpack bz2, and a resource the sender
   compressed fails. This node's announce therefore carries an empty list of supported
   functions, which LXMF 0.9.6 reads as "do not compress"
@@ -169,9 +189,10 @@ Limits of this version:
   node which arrived so that it deletes them. More waiting messages need another fetch. A
   message of more than about 1.9 kB is never fetched and stays at the node until it expires
   there. The protocol follows LXMF 0.9.6 (`LXMRouter.request_messages_from_propagation_node`
-  and `message_get_request`). Compile-checked only on the module, and not checked: that the
-  node's answers arrive uncompressed. The reference sends an answer compressed only when
-  that makes it smaller, which encrypted messages and message ids should not allow.
+  and `message_get_request`). Not checked: that a node's answer always arrives uncompressed
+  when it is too long for one packet. The reference sends an answer compressed only when
+  that makes it smaller, which encrypted messages and message ids should not allow; in the
+  run against the reference all answers arrived.
 - **No stamps.** A recipient that requires a stamp cost will reject messages from this node.
 - **No ratchets** in the on-device stack (listed as open in microReticulum).
 - **Small inbox.** 8 messages and 16 peers. When the inbox is full, the oldest read message is

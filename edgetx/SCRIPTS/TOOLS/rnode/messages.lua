@@ -21,6 +21,8 @@ local NODE_SELECTED, NODE_HEARD = 0x01, 0x02
 -- Outcome of a sent message (LXMF_SENT_*) and of a fetch (LXMF_SYNC_*)
 local SENT_FAILED, SENT_DELIVERED, SENT_UNCONFIRMED = 0, 1, 2
 local SYNC_DONE, SYNC_DENIED = 0, 2
+-- The module remembers identities and routes only in standalone mode
+Msg.NEEDS_STARTUP = "Save start-up settings and restart the module first"
 
 -- Character wheel for writing. The first three entries are actions.
 local SEND, DEL = "\1", "\2"
@@ -225,6 +227,8 @@ function Msg:fetch()
       app.note = "The radio is off (see the Radio page)"
     elseif status == M.ERR_BUSY then
       app.note = "Busy with another transfer"
+    elseif status == M.ERR_NO_TRANSPORT then
+      app.note = Msg.NEEDS_STARTUP
     elseif status == M.ERR_BAD_ARG then
       app.note = "Choose a node first"
     elseif status then
@@ -299,6 +303,8 @@ function Msg:send()
       app.note = "Message too long"
     elseif status == M.ERR_BUSY then
       app.note = "Busy with another transfer"
+    elseif status == M.ERR_NO_TRANSPORT then
+      app.note = Msg.NEEDS_STARTUP
     elseif status then
       app.note = "Module refused (" .. status .. ")"
     else
@@ -313,6 +319,7 @@ function Msg:announce()
   app:submit(M.OP_ANNOUNCE, {}, function(status)
     if status == M.OK then app.note = "Announced"
     elseif status == M.ERR_REFUSED then app.note = "The radio is off (see the Radio page)"
+    elseif status == M.ERR_NO_TRANSPORT then app.note = Msg.NEEDS_STARTUP
     else app.note = "Announce failed" end
   end)
 end

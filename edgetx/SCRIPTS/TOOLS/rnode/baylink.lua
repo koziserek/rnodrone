@@ -43,6 +43,7 @@ M.ERR_BUSY        = 0x03
 M.ERR_TOO_LARGE   = 0x04
 M.ERR_NOT_FOUND   = 0x05
 M.ERR_REFUSED     = 0x06
+M.ERR_NO_TRANSPORT = 0x07
 
 -- RNode KISS commands used by the tool
 M.CMD_FREQUENCY   = 0x01

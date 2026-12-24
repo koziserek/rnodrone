@@ -361,6 +361,20 @@ msg:notify({ 0x03, 0, 0, 3 })
 check(app.note == "3 at the node, too large to fetch", "messages too large reported")
 msg.view, msg.focus = "list", 1
 
+-- A module without start-up settings cannot announce, send or fetch
+H.sim("T 0")
+fetchNow()
+check(app.note == Messages.NEEDS_STARTUP and msg.view == "nodes", "fetch needs standalone mode (note: " .. tostring(app.note) .. ")")
+msg.view, msg.focus = "peers", 1
+run(c.ENTER); run(0, 30)
+check(app.note == Messages.NEEDS_STARTUP, "announce needs standalone mode (note: " .. tostring(app.note) .. ")")
+msg.view, msg.to, msg.text, msg.wheel = "write", anna, "hi", 4
+run(0); pick("\1"); run(0, 30)
+check(app.note == Messages.NEEDS_STARTUP and msg.view == "write" and msg.text == "hi", "send needs standalone mode, text kept")
+run(c.EXIT)
+H.sim("T 1")
+msg.view, msg.focus = "list", 1
+
 -- A second instance starts its Radio page from the module's settings
 local app2 = App.new(M, M.new(H.io), lcd, c)
 for _ = 1, 150 do H.run(function() app2:run(0) end) end

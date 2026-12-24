@@ -22,8 +22,9 @@ itself at power-up, so the antenna must always be attached.
 
 The Messages page sends and receives short LXMF messages (up to 1000 bytes of text; above 287 bytes the module
 delivers over a link), shows whether the recipient confirmed each message, and fetches messages
-left at a propagation node chosen from those heard; see
-`docs/05-radio-bay-link.md` for its limits.
+left at a propagation node chosen from those heard. Sending, announcing and fetching need the
+module to have start-up settings saved and to have been restarted since; see
+`docs/05-radio-bay-link.md` for this and the other limits.
 
 Not run on a radio yet. It has run inside EdgeTX's native build for the V12 (see Tests).
 
