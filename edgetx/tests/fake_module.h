@@ -21,6 +21,8 @@ struct FakeRNode {
   uint32_t freq = 0, bw = 0; uint8_t txp = 0, sf = 0, cr = 5, radio_on = 0;
   int sends = 0, sinks = 0, announces = 0, saved = 0;
   std::string last_text; uint32_t last_time = 0;
+  // A long message is on its way for some periods, then its outcome is notified
+  int long_sends = 0, long_result = 1, long_left = -1;
   std::string name = "RNode";
 };
 
@@ -101,6 +103,10 @@ static inline uint8_t fake_request(void *ctx, uint8_t opcode, const uint8_t *in,
       bool known = false;
       for (int i = 0; i < LXMF_PEERS_MAX; i++) { if (fake_store.peers[i].used && memcmp(fake_store.peers[i].hash, a.destination, 16) == 0) { known = true; } }
       if (!known) { return BAYLINK_ERR_NOT_FOUND; }
+      if (lxmf_send_is_long(&a)) {
+        if (r->long_left >= 0) { return BAYLINK_ERR_BUSY; }
+        r->long_sends++; r->long_left = 600;
+      }
       r->sends++; r->last_text.assign((const char *)a.content, a.content_len); r->last_time = a.time;
       return BAYLINK_OK;
     }
@@ -123,6 +129,15 @@ static inline std::vector<uint8_t> unhex(const char *h) {
   std::vector<uint8_t> v;
   for (size_t i = 0; h[i] && h[i + 1]; i += 2) { char b[3] = {h[i], h[i + 1], 0}; v.push_back((uint8_t)strtoul(b, NULL, 16)); }
   return v;
+}
+
+// Call once per radio period: reports the outcome of a long message when
+// its time has come.
+static inline void fake_module_tick(BayLinkService *svc, FakeRNode *r) {
+  if (r->long_left < 0) { return; }
+  if (r->long_left-- > 0) { return; }
+  uint8_t note[2] = {LXMF_NOTIFY_SENT, (uint8_t)r->long_result};
+  baylink_service_notify(svc, note, 2);
 }
 
 // Two peers heard, one message waiting

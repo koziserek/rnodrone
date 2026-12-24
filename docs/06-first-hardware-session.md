@@ -143,6 +143,10 @@ NomadNet on a computer with its own RNode:
 - [ ] A message of about 600 characters from the other node, sent after it has heard this
       node's announce, arrives cut to 320 bytes. If it does not arrive, the sender probably
       compressed it (`docs/05-radio-bay-link.md`, Messaging).
+- [ ] A message of more than 287 characters from the tool (easiest with a test text set in
+      `messages.lua`): the tool shows "Sending to ...", then "Delivered to ..." and the text
+      arrives complete at the other node. Note how long it takes.
+- [ ] The same with the other node switched off: "Not delivered to ..." within 3 minutes.
 - [ ] The module's address is the same after a power cycle.
 - [ ] A received message, the recipient list and a changed display name are still there after
       a power cycle made at least 40 seconds after the last change.

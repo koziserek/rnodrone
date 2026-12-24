@@ -20,7 +20,8 @@ off. The module firmware enforces the same limits on its own. The page can also 
 applied settings as the module's start-up settings; the module then turns its radio on by
 itself at power-up, so the antenna must always be attached.
 
-The Messages page sends and receives short LXMF messages (up to 287 bytes of text); see
+The Messages page sends and receives short LXMF messages (up to 1000 bytes of text; above 287 bytes the module
+delivers over a link and reports the outcome); see
 `docs/05-radio-bay-link.md` for its limits.
 
 Not run on a radio yet. It has run inside EdgeTX's native build for the V12 (see Tests).

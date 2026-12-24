@@ -50,11 +50,11 @@ Multi-byte numbers are big-endian. A hash is a 16-byte LXMF address.
 | `0x31` | SET_NAME | name, 1 to 24 bytes | none |
 | `0x32` | ANNOUNCE | none | none |
 | `0x40` | PEER_LIST | none | count, then per peer, most recently heard first: hash, name length, name |
-| `0x50` | MSG_SEND | destination hash, time (4, seconds since 1970, from the radio's clock), text (1 to 287 bytes) | none |
+| `0x50` | MSG_SEND | destination hash, time (4, seconds since 1970, from the radio's clock), text (1 to 1000 bytes) | none. Text of up to 287 bytes is sent at once as a single packet. Longer text is delivered over a link: `OK` means the attempt has started, `BUSY` that the previous long message is still on its way; the outcome follows as a notification |
 | `0x51` | MSG_LIST | none | count, then per message, newest first: id, flags, sender hash, time (4), length (2) |
 | `0x52` | MSG_GET | id | flags, sender hash, time (4), text; marks the message read |
 | `0x53` | MSG_DELETE | id | none |
-| `0x7F` | NOTIFY | (module to radio) | type `0x01` new message, followed by the number of unread messages |
+| `0x7F` | NOTIFY | (module to radio) | type `0x01` new message, followed by the number of unread messages; type `0x02` outcome of a long message, followed by 1 (delivered) or 0 (not delivered) |
 
 Message flags: `0x01` signature verified, `0x02` sender unknown so the signature could not be
 checked, `0x04` read, `0x08` text cut short.
@@ -126,12 +126,18 @@ with the rotary encoder.
 |---|---|---|
 | LXMF message format | `LxmfCodec.h` | Host-tested against vectors made with the reference encoder (LXMF 0.9.6) |
 | Inbox, peer list, request layouts | `LxmfStore.h` | Host-tested |
+| Bookkeeping of a long outgoing message | `LxmfSend.h` | Host-tested |
 | Glue to the Reticulum stack | `LxmfNode.h` | Compiles; never run, never exchanged a message with another LXMF node |
 | Messages page | `edgetx/SCRIPTS/TOOLS/rnode/messages.lua` | Host-tested against the simulated module, and run inside EdgeTX's native V12 build |
 
 Limits of this version:
 
-- **Sending: single packets only**, up to 287 bytes of text.
+- **Sending:** up to 287 bytes of text as a single packet, with no delivery confirmation.
+  Longer text, up to 1000 bytes, goes over a link the module opens to the recipient, as one
+  packet on the link or as an uncompressed resource; one such message at a time. The module
+  reports "delivered" when the recipient's proof arrives and "not delivered" if the link
+  fails or nothing is confirmed within 3 minutes. Long sending is compile-checked only on the
+  module; the tool side is tested against the simulated module.
 - **Receiving:** single packets, and messages a sender delivers over a link it opens to this
   node ("direct" delivery; which method Sideband and NomadNet pick by default is not checked), either as one packet
   on the link or as a resource of up to 2048 bytes. The inbox keeps the first 320 bytes of

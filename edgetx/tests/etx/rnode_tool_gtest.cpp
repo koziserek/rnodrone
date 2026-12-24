@@ -32,6 +32,7 @@ static uint32_t rnodeNowMs = 0;
 // EdgeTX hands to Lua (as crossfire.cpp does for frames it does not know).
 static void rnodePeriod(const uint8_t* frame, size_t n)
 {
+  fake_module_tick(&rnodeSvc, &rnodeNode);
   bool lineFree = false;
   for (size_t i = 0; i < n; i++) {
     if (baylink_service_rx(&rnodeSvc, frame[i])) lineFree = true;

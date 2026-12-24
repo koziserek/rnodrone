@@ -9,7 +9,8 @@
 local Msg = {}
 Msg.__index = Msg
 
-Msg.MAX_TEXT = 287            -- LXMF_SEND_CONTENT_MAX in the module firmware
+Msg.MAX_TEXT = 1000           -- LXMF_SEND_LONG_MAX in the module firmware
+Msg.MAX_SINGLE = 287          -- LXMF_SEND_CONTENT_MAX: longer text goes over a link
 Msg.REFRESH_MS = 5000
 Msg.WRAP = 36                 -- characters per line when showing a message
 
@@ -93,6 +94,11 @@ function Msg:notify(data)
   if data[1] == 0x01 then
     self.unread = data[2] or 0
     self.dirty = true
+  elseif data[1] == 0x02 then
+    -- Outcome of the long message on its way
+    local name = self.pendingTo or "recipient"
+    self.pendingTo = nil
+    self.app.note = (data[2] == 1 and "Delivered to " or "Not delivered to ") .. name
   end
 end
 
@@ -163,7 +169,14 @@ function Msg:send()
   app.note = "Sending..."
   app:submit(M.OP_MSG_SEND, data, function(status)
     if status == M.OK then
-      app.note = "Sent to " .. self:senderName(self.to.key)
+      local name = self:senderName(self.to.key)
+      if #self.text > Msg.MAX_SINGLE then
+        -- Over a link: the module reports the outcome later
+        self.pendingTo = name
+        app.note = "Sending to " .. name .. "..."
+      else
+        app.note = "Sent to " .. name
+      end
       self.text, self.wheel, self.view, self.focus = "", WHEEL_START, "list", 1
     elseif status == M.ERR_NOT_FOUND then
       app.note = "Recipient not reachable yet, try again later"
@@ -171,6 +184,8 @@ function Msg:send()
       app.note = "The radio is off (see the Radio page)"
     elseif status == M.ERR_TOO_LARGE then
       app.note = "Message too long"
+    elseif status == M.ERR_BUSY then
+      app.note = "Still sending the previous long message"
     elseif status then
       app.note = "Module refused (" .. status .. ")"
     else
@@ -307,7 +322,8 @@ function Msg:draw()
     end
 
   else
-    line(36, "To " .. self:senderName(self.to.key) .. "   " .. #self.text .. "/" .. Msg.MAX_TEXT)
+    line(36, "To " .. self:senderName(self.to.key) .. "   " .. #self.text .. "/" .. Msg.MAX_TEXT ..
+      (#self.text > Msg.MAX_SINGLE and "  long" or ""))
     local lines = Msg.wrap(self.text .. "_", Msg.WRAP)
     local first = math.max(1, #lines - 5)
     for i = first, #lines do

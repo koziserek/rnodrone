@@ -166,7 +166,7 @@ check(app.page == 1, "pages wrap around")
 check(same(Messages.wrap("one two three", 7), { "one two", "three" }), "wrap at spaces")
 check(same(Messages.wrap("abcdefghij", 4), { "abcd", "efgh", "ij" }), "wrap long words")
 check(same(Messages.wrap("a\nb", 10), { "a", "b" }) and same(Messages.wrap("", 10), { "" }), "wrap lines and empty")
-check(Messages.MAX_TEXT == 287, "text limit matches the module's")
+check(Messages.MAX_TEXT == 1000 and Messages.MAX_SINGLE == 287, "text limits match the module's")
 
 local msg = app.messages
 run(c.PREV_PAGE)
@@ -250,6 +250,31 @@ H.sim("M 0")
 run(0, 400)
 check(not shows("Waiting for the module") and shows("New message"), "recovers")
 
+-- A long message goes over a link: accepted at once, outcome reported later
+local anna
+for _, p in ipairs(msg.peers) do if p.name == "Anna" then anna = p end end
+check(anna ~= nil, "Anna is in the peer list")
+local longText = string.rep("long message ", 46)          -- 598 bytes
+local function writeLong()
+  msg.view, msg.to, msg.text, msg.wheel = "write", anna, longText, 4
+  run(0)
+  check(shows("598/1000  long"), "long message marked while writing")
+  pick("\1")
+end
+writeLong(); run(0, 30)
+check(app.note == "Sending to Anna..." and msg.view == "list", "long message accepted (note: " .. tostring(app.note) .. ")")
+writeLong(); run(0, 30)
+check(app.note == "Still sending the previous long message" and msg.view == "write" and msg.text == longText,
+  "second long message refused meanwhile, text kept (note: " .. tostring(app.note) .. ")")
+run(c.EXIT)
+run(0, 200)
+check(app.note == "Delivered to Anna", "delivery reported (note: " .. tostring(app.note) .. ")")
+H.sim("F 0")
+writeLong(); run(0, 30)
+check(app.note == "Sending to Anna...", "next long message accepted after the first ended")
+run(0, 200)
+check(app.note == "Not delivered to Anna", "failure reported (note: " .. tostring(app.note) .. ")")
+
 -- A second instance starts its Radio page from the module's settings
 local app2 = App.new(M, M.new(H.io), lcd, c)
 for _ = 1, 150 do H.run(function() app2:run(0) end) end
@@ -259,10 +284,10 @@ run(c.EXIT)
 check(exited, "exit leaves the tool")
 
 local q = H.sim("Q")
-local sends, announces, lastHex, lastTime, saved = q:match("Q %d+ %d+ (%d+) (%d+) (%x+) (%d+) (%d+)")
+local sends, announces, lastHex, lastTime, saved, longSends = q:match("Q %d+ %d+ (%d+) (%d+) (%x+) (%d+) (%d+) (%d+)")
 check(saved == "1", "module kept the start-up settings")
-check(tonumber(sends) == 1 and tonumber(announces) == 0, "module sent one message and no announce (" .. q .. ")")
-check(lastHex == "6F6B2032", "module received the text 'ok 2'")
+check(tonumber(sends) == 3 and tonumber(longSends) == 2 and tonumber(announces) == 0, "module sent one short and two long messages and no announce")
+check(lastHex == (longText:gsub(".", function(ch) return string.format("%02X", ch:byte()) end)), "module received the long text unchanged")
 check(tonumber(lastTime) >= 1766500000, "message carries the radio's clock")
 print(string.format("test_app: %d checks, %d failures", checks, failures))
 os.exit(failures == 0 and 0 or 1)

@@ -10,9 +10,10 @@
 //        crossfireTelemetryPop returns), or "R -".
 //   D <n>      lose the n-th next frame from the module (0 = the next one)
 //   M <n>      lose the next n frames from the module (a silent module)
+//   F <0|1>    outcome of long messages from now on: not delivered or delivered
 //   I <hex source hash> <hex text>   a message arrives over the air
 //   Q          print "Q requests repeats sends announces <hex of last sent
-//              text> <its time> <start-up settings saved>" and exit
+//              text> <its time> <start-up settings saved> <long messages>" and exit
 //
 // The module behind the service is the stand-in in fake_module.h.
 
@@ -25,6 +26,7 @@ static int drop_in = -1;
 static int mute = 0;
 
 static void period(const uint8_t *frame, size_t n, uint32_t now, std::string &reply) {
+  fake_module_tick(&svc, &node);
   bool free_line = false;
   for (size_t i = 0; i < n; i++) { if (baylink_service_rx(&svc, frame[i])) { free_line = true; } }
   if (!free_line) { return; }
@@ -57,7 +59,7 @@ int main(int argc, char **argv) {
       fprintf(out, "Q %u %u %d %d ", svc.requests, svc.repeats, node.sends + node.sinks, node.announces);
       if (node.last_text.empty()) { fprintf(out, "-"); }
       for (unsigned char ch : node.last_text) { fprintf(out, "%02X", ch); }
-      fprintf(out, " %u %d\n", node.last_time, node.saved); fflush(out); break;
+      fprintf(out, " %u %d %d\n", node.last_time, node.saved, node.long_sends); fflush(out); break;
     }
     if (line[0] == 'I') {
       char hs[64] = "", ht[900] = "";
@@ -71,6 +73,7 @@ int main(int argc, char **argv) {
       }
       fprintf(out, "OK\n"); fflush(out); continue;
     }
+    if (line[0] == 'F') { node.long_result = atoi(line + 1); fprintf(out, "OK\n"); fflush(out); continue; }
     if (line[0] == 'M') { mute = atoi(line + 1); fprintf(out, "OK\n"); fflush(out); continue; }
     if (line[0] == 'D') { drop_in = atoi(line + 1); fprintf(out, "OK\n"); fflush(out); continue; }
     if (line[0] != 'S') { continue; }

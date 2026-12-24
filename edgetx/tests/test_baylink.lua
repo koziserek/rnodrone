@@ -124,9 +124,9 @@ r = call(link, 0x66)
 check(r.done and r.status == M.ERR_UNKNOWN_OP and #r.data == 0, "unknown opcode")
 r = call(link, M.OP_MSG_SEND, { 1, 2, 3 })
 check(r.status == M.ERR_BAD_ARG, "bad argument")
-local tooLong = {}; for i = 1, 400 do tooLong[i] = 65 end
+local tooLong = {}; for i = 1, 20 + 1001 do tooLong[i] = 65 end
 r = call(link, M.OP_MSG_SEND, tooLong)
-check(r.status == M.ERR_TOO_LARGE, "message longer than one packet refused")
+check(r.status == M.ERR_TOO_LARGE, "message longer than the long limit refused")
 
 -- A lost reply: the tool repeats the request and the module does not act twice
 local retriesBefore = link.stats.retries

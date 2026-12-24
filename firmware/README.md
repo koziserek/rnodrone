@@ -59,7 +59,7 @@ An unset TX power selects the lowest step. Host configuration must use a TX powe
 state mismatch if the firmware answers with a different value than it asked for.
 
 The radio-bay link (`docs/05-radio-bay-link.md`) is compiled in: the module answers the radio's
-CRSF ping, carries RNode settings commands and serves LXMF messaging (sends single packets, receives
+CRSF ping, carries RNode settings commands and serves LXMF messaging (sends single packets and, for longer text, over a link; receives
 single packets and link deliveries, inbox saved to flash). None of it has run on hardware, and the messaging has not been tried against
 another LXMF node.
 
