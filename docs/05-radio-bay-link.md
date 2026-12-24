@@ -131,10 +131,18 @@ with the rotary encoder.
 
 Limits of this version:
 
-- **Single-packet messages only**, in both directions: up to 287 bytes of text out. A message
-  another client sends over a link, as a resource (anything longer than about 300 bytes) or
-  through a propagation node does not arrive. Sideband and NomadNet choose the delivery
-  method themselves, so whether their default reaches this node has to be tested.
+- **Sending: single packets only**, up to 287 bytes of text.
+- **Receiving:** single packets, and messages a sender delivers over a link it opens to this
+  node ("direct" delivery; which method Sideband and NomadNet pick by default is not checked), either as one packet
+  on the link or as a resource of up to 2048 bytes. The inbox keeps the first 320 bytes of
+  text and marks the message as cut. Link delivery is compile-checked only.
+- **No decompression.** The on-device stack cannot unpack bz2, and a resource the sender
+  compressed fails. This node's announce therefore carries an empty list of supported
+  functions, which LXMF 0.9.6 reads as "do not compress"
+  (`compression_support_from_app_data`). A sender that ignores the list, or has not heard the
+  announce, compresses long messages and they do not arrive. Messages short enough for one
+  link packet (roughly 300 bytes of text) are never compressed.
+- **No propagation nodes.** A message left at a propagation node is not fetched.
 - **No stamps.** A recipient that requires a stamp cost will reject messages from this node.
 - **No ratchets** in the on-device stack (listed as open in microReticulum).
 - **RAM only.** The inbox (8 messages), the peer list (16 peers) and the display name are lost

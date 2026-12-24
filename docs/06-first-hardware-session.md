@@ -138,9 +138,11 @@ NomadNet on a computer with its own RNode:
 - [ ] Messages page, New message, Announce this node: the other node lists this node as "RNode".
 - [ ] The other node's announce makes it appear in the tool's recipient list.
 - [ ] A short message from the tool arrives at the other node, with a valid signature.
-- [ ] A short message from the other node arrives in the tool's inbox as "verified". If nothing
-      arrives, the other client probably used link delivery, which this version does not
-      receive (`docs/05-radio-bay-link.md`, Messaging).
+- [ ] A short message from the other node arrives in the tool's inbox as "verified". Note
+      which delivery method the other client used (single packet or link).
+- [ ] A message of about 600 characters from the other node, sent after it has heard this
+      node's announce, arrives cut to 320 bytes. If it does not arrive, the sender probably
+      compressed it (`docs/05-radio-bay-link.md`, Messaging).
 - [ ] The module's address is the same after a power cycle.
 
 ## 12. V12 USB (for the keyboard question)
