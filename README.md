@@ -39,3 +39,15 @@ Nothing has been flashed or tested on hardware yet; `docs/06-first-hardware-sess
   cycle. See "Operating band" in `docs/02-phase1-bandit-rnode.md`. The 1 W step must stay
   disabled.
 - Keep a backup of the stock ELRS firmware before flashing.
+
+## Licence
+
+Copyright (C) 2026 oxef.
+
+This project is free software: you can redistribute it and/or modify it under the terms of the
+GNU General Public License as published by the Free Software Foundation, either version 3 of
+the License, or (at your option) any later version. It comes with no warranty. The full text is
+in `LICENSE`.
+
+The firmware in `firmware/microReticulum_Firmware` is a separate repository with its own
+licence file (also GPL version 3).
