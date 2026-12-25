@@ -7,6 +7,8 @@ step that does not behave as described.
 **Before the board is powered:** an antenna or a 50 ohm dummy load rated for at least 2 W must
 be on the antenna connector, every time. LilyGO warns that transmitting without one easily
 damages the RF module. All first transmissions use the lowest step, 3 dBm (2 mW).
+The LoRa connector is SMA according to CNX Software's description of the board (one source,
+not checked on the board), unlike the Bandit Nano's RP-SMA.
 
 ## 0. Tools
 

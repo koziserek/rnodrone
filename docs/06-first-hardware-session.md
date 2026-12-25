@@ -6,6 +6,8 @@ behave as described.
 
 **Before anything transmits:** an antenna or a 50 ohm dummy load rated for at least 1 W must be
 on the module's antenna connector. The first transmissions use the 100 mW step.
+The connector is RP-SMA according to RadioMaster's Bandit Nano manual (not checked on the
+module), so a plain SMA load needs an RP-SMA male to SMA female adapter.
 
 ## 0. Tools
 
